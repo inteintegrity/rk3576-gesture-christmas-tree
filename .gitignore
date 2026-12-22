@@ -1,0 +1,6 @@
+/dist
+/node_modules
+/.runtime
+/.chrome-*-profile
+/benchmarks/soak-smoke*
+*.log
