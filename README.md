@@ -5,17 +5,20 @@ React Three Fiber**, with hand detection accelerated on the **RK3576 NPU (RKNN /
 on **Seeed reComputer RK3576** for a Christmas promo video. The UI is English-only and includes **MERRY CHRISTMAS**
 and **Powered by reComputer RK3576**.
 
-> Original project: [AllenBei/Gesture_Controlled_ChristmasTreeParticles](https://github.com/AllenBei/Gesture_Controlled_ChristmasTreeParticles)
-> (commit `750d234`). See [License & attribution](#license--attribution) before redistributing.
-
 ---
 
 ## Built with Omarchy's native AI agent
 
 This reComputer RK3576 deployment and optimization was completed through **vibe coding** with the
 **native AI agent built into Omarchy**, running directly on the board (Hyprland/Wayland). The agent
-iterated on the React/Three.js scene, the MediaPipe gesture pipeline, offline asset vendoring, the
-kiosk launcher and the RK3576 performance tuning, then verified the final build on device.
+iterated on the React/Three.js scene, the hand-tracking pipeline, the RKNN NPU service (palm
+detection + 21-point landmarks), offline asset vendoring, the kiosk launcher and the RK3576
+performance tuning, then verified the final build on device.
+
+## Demo
+
+On-device screen recording (7.8 MB, MP4):
+[screenrecording-2026-12-22_16-40-23.mp4](docs/screenrecording-2026-12-22_16-40-23.mp4)
 
 ## 1. Features
 
