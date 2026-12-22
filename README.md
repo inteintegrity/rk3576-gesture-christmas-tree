@@ -13,6 +13,11 @@ This reComputer RK3576 deployment and optimization was completed through **vibe 
 iterated on the React/Three.js scene, the MediaPipe gesture pipeline, offline asset vendoring, the
 kiosk launcher and the RK3576 performance tuning, then verified the final build on device.
 
+## Demo
+
+On-device screen recording (7.8 MB, MP4):
+[screenrecording-2026-12-22_16-40-23.mp4](docs/screenrecording-2026-12-22_16-40-23.mp4)
+
 ## 1. Features
 
 - **Open hand** → particles explode into a rotating golden nebula.
