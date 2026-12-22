@@ -93,6 +93,10 @@ export function resolveConfig(search: string = typeof window !== 'undefined' ? w
   const qualityParam = params.get('quality');
   const quality: QualityLevel = isQualityLevel(qualityParam) ? qualityParam : DEFAULT_QUALITY;
   const p = QUALITY_PROFILES[quality];
+  const tracker: RuntimeConfig['tracker'] = params.get('tracker') === 'rknn' ? 'rknn' : 'mediapipe';
+  // The NPU backend is fast enough to track hands at 20 FPS while rendering at
+  // 60 FPS; the CPU MediaPipe backend keeps the lower per-profile target.
+  const defaultHandFps = tracker === 'rknn' ? Math.max(p.handFps, 20) : p.handFps;
 
   return {
     quality,
@@ -102,12 +106,12 @@ export function resolveConfig(search: string = typeof window !== 'undefined' ? w
     bloomIntensity: parseNumber(params.get('bloom'), p.bloomIntensity, 0, 3),
     bloomRadius: parseNumber(params.get('bloomradius'), p.bloomRadius, 0, 1.5),
     bloomThreshold: parseNumber(params.get('bloomthreshold'), p.bloomThreshold, 0, 1),
-    handFps: parseNumber(params.get('handfps'), p.handFps, 5, 30),
+    handFps: parseNumber(params.get('handfps'), defaultHandFps, 5, 30),
     cameraWidth: Math.round(parseNumber(params.get('camw'), p.cameraWidth, 320, 1280)),
     cameraHeight: Math.round(parseNumber(params.get('camh'), p.cameraHeight, 240, 720)),
     showHud: parseBool(params.get('hud'), true),
     autostart: parseBool(params.get('autostart'), false),
-    tracker: params.get('tracker') === 'rknn' ? 'rknn' : 'mediapipe',
+    tracker,
     tracking: parseBool(params.get('track'), true),
     useHdr: parseBool(params.get('hdr'), true),
   };
@@ -118,6 +122,7 @@ export function withQuality(config: RuntimeConfig, quality: QualityLevel): Runti
   return {
     ...config,
     ...p,
+    handFps: config.tracker === 'rknn' ? Math.max(p.handFps, 20) : p.handFps,
     quality,
   };
 }

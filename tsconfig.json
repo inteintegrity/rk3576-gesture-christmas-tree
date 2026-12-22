@@ -29,5 +29,12 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "rknn",
+    "public",
+    "scripts"
+  ]
 }

@@ -1,0 +1,106 @@
+{
+  "startedAt": "2026-12-22T09:58:19.935Z",
+  "endedAt": "2026-12-22T10:03:16.677Z",
+  "durationSec": 296.7,
+  "samples": 60,
+  "page": "http://127.0.0.1:4173/?autostart=1&hud=1&quality=balanced&tracker=rknn",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "gpuInfo": "ANGLE (Mesa, Mali-G52 r1 MC3 (Panfrost), OpenGL ES 3.1)",
+  "metrics": {
+    "rafFps": {
+      "n": 60,
+      "avg": 31.2,
+      "min": 28.2,
+      "p5": 29.5,
+      "median": 30.8,
+      "max": 34.3
+    },
+    "hudRenderFps": {
+      "n": 60,
+      "avg": 30.7,
+      "min": 23,
+      "p5": 28,
+      "median": 30,
+      "max": 34
+    },
+    "handFps": {
+      "n": 60,
+      "avg": 28.81,
+      "min": 19.9,
+      "p5": 20,
+      "median": 29.7,
+      "max": 30.3
+    },
+    "maxGapMs": {
+      "n": 60,
+      "avg": 60.33,
+      "min": 33.5,
+      "p5": 50,
+      "median": 50.1,
+      "max": 116.7
+    },
+    "chromiumCpuPct": {
+      "n": 60,
+      "avg": 160.3,
+      "min": 148.9,
+      "p5": 150.6,
+      "median": 157.8,
+      "max": 192.7
+    },
+    "chromiumRssMB": {
+      "n": 60,
+      "avg": 993.18,
+      "min": 982,
+      "p5": 986,
+      "median": 994,
+      "max": 997
+    },
+    "gpuLoadPct": {
+      "n": 60,
+      "avg": 95.27,
+      "min": 81,
+      "p5": 93,
+      "median": 95,
+      "max": 98
+    },
+    "gpuTempC": {
+      "n": 60,
+      "avg": 41.92,
+      "min": 41.6,
+      "p5": 41.6,
+      "median": 41.6,
+      "max": 43.5
+    },
+    "sysCpuPct": {
+      "n": 60,
+      "avg": 43.13,
+      "min": 36,
+      "p5": 36.6,
+      "median": 40.8,
+      "max": 72.6
+    },
+    "memUsedMB": {
+      "n": 60,
+      "avg": 3609.22,
+      "min": 3466,
+      "p5": 3487,
+      "median": 3618,
+      "max": 3726
+    },
+    "memAvailMB": {
+      "n": 60,
+      "avg": 4319.57,
+      "min": 4202,
+      "p5": 4214,
+      "median": 4309,
+      "max": 4463
+    }
+  },
+  "gestureCounts": {
+    "OPEN HAND": 4,
+    "NO HAND": 55,
+    "FIST": 1
+  },
+  "errorSamples": 0,
+  "csv": "benchmarks/rknn-soak-5min.csv"
+}

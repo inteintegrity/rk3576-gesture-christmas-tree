@@ -91,7 +91,16 @@ async function attemptFullscreen() {
       return { ok: false, retry: true, error: 'evaluation interrupted by navigation' };
     }
     const value = result.result?.value || { ok: false, error: 'empty result' };
-    return value.ok ? value : { ...value, retry: /context was destroyed|Cannot find context|navigat/i.test(String(value.error)) };
+    return value.ok
+      ? value
+      : {
+          ...value,
+          // "not granted" can happen while the freshly opened window is still
+          // settling/camera initializes; retrying once the page is active works.
+          retry: /context was destroyed|Cannot find context|navigat|not granted|user gesture|fullscreen/i.test(
+            String(value.error),
+          ),
+        };
   } catch (err) {
     return { ok: false, retry: true, error: String(err.message || err) };
   } finally {

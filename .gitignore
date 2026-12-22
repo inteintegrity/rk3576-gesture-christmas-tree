@@ -2,6 +2,11 @@
 /node_modules
 /.runtime
 /.chrome-*-profile
+/rknn/toolkit-venv
+/rknn/runtime
+/rknn/**/__pycache__/
+__pycache__/
+*.pyc
 /benchmarks/soak-smoke*
 *.log
 # Vendored at install time by `npm run vendor` (scripts/vendor-assets.mjs)

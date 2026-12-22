@@ -17,6 +17,50 @@ const HAND_CONNECTIONS: Array<[number, number]> = [
 
 const STATS_EMIT_INTERVAL_MS = 500;
 
+const drawUtils = mpDrawing as any;
+const drawConnectorsFn = drawUtils.drawConnectors ?? drawUtils.default?.drawConnectors;
+const drawLandmarksFn = drawUtils.drawLandmarks ?? drawUtils.default?.drawLandmarks;
+const HAND_CONNECTIONS_RESOLVED: Array<[number, number]> = drawUtils.HAND_CONNECTIONS ?? HAND_CONNECTIONS;
+
+// Transparent overlay canvas: draws only the 21-point skeleton. The live camera
+// is either the <video> element (MediaPipe mode) or the native MJPEG <img>
+// (RKNN mode) underneath; neither is copied through this canvas.
+function drawSkeleton(canvasElement: HTMLCanvasElement, landmarks: LandmarkPoint[] | null | undefined): void {
+  const ctx = canvasElement.getContext('2d');
+  if (!ctx) return;
+  const width = canvasElement.width;
+  const height = canvasElement.height;
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+  if (landmarks && landmarks.length === 21) {
+    if (drawConnectorsFn) {
+      drawConnectorsFn(ctx, landmarks, HAND_CONNECTIONS_RESOLVED, { color: '#35F2A6', lineWidth: 2 });
+    } else {
+      ctx.strokeStyle = '#35F2A6';
+      ctx.lineWidth = 2;
+      for (const [a, b] of HAND_CONNECTIONS_RESOLVED) {
+        ctx.beginPath();
+        ctx.moveTo(landmarks[a].x * width, landmarks[a].y * height);
+        ctx.lineTo(landmarks[b].x * width, landmarks[b].y * height);
+        ctx.stroke();
+      }
+    }
+    if (drawLandmarksFn) {
+      drawLandmarksFn(ctx, landmarks, { color: '#FF4D4D', lineWidth: 1, radius: 3 });
+    } else {
+      ctx.fillStyle = '#FF4D4D';
+      for (const p of landmarks) {
+        ctx.beginPath();
+        ctx.arc(p.x * width, p.y * height, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+const NATIVE_STATE_POLL_MS = 25;
+
 function cameraErrorMessage(err: unknown): string {
   const name = (err as { name?: string } | null)?.name;
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'Camera permission denied. Allow camera access and reload.';
@@ -28,6 +72,7 @@ function cameraErrorMessage(err: unknown): string {
 
 const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStats, active, config, hidePreview }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewImgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -45,7 +90,8 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
   handFpsRef.current = config.handFps;
 
   useEffect(() => {
-    if (!active) return;
+    // RKNN uses the native camera service (separate effect below).
+    if (!active || trackerKind === 'rknn') return;
     const videoElement = videoRef.current;
     const canvasElement = canvasRef.current;
     if (!videoElement || !canvasElement) return;
@@ -56,10 +102,6 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
     let tracker: HandTracker | null = null;
 
     const stabilizer = new GestureStabilizer({ confirmFrames: 3, minHoldMs: 350, lostFrames: 5 });
-    const drawUtils = mpDrawing as any;
-    const drawConnectorsFn = drawUtils.drawConnectors ?? drawUtils.default?.drawConnectors;
-    const drawLandmarksFn = drawUtils.drawLandmarks ?? drawUtils.default?.drawLandmarks;
-    const connections = drawUtils.HAND_CONNECTIONS ?? HAND_CONNECTIONS;
 
     // Detection-rate / inference-time measurement (real completed detections).
     let sendStartedAt = 0;
@@ -77,53 +119,6 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
       lastStatsEmit = now;
       if (stopped) return;
       callbacksRef.current.onStats?.({ ...stats });
-    };
-
-    const drawPreview = (image: CanvasImageSource | null | undefined, landmarks: LandmarkPoint[] | null | undefined) => {
-      const ctx = canvasElement.getContext('2d');
-      if (!ctx) return;
-      const width = canvasElement.width;
-      const height = canvasElement.height;
-      ctx.save();
-      ctx.clearRect(0, 0, width, height);
-      if (image) {
-        ctx.globalAlpha = 0.42;
-        try {
-          ctx.drawImage(image, 0, 0, width, height);
-        } catch {
-          // First frame may not be drawable yet; skip silently.
-        }
-        ctx.globalAlpha = 1;
-      }
-      if (landmarks) {
-        if (drawConnectorsFn) {
-          drawConnectorsFn(ctx, landmarks, connections, { color: '#35F2A6', lineWidth: 2 });
-        } else {
-          ctx.strokeStyle = '#35F2A6';
-          ctx.lineWidth = 2;
-          for (const [a, b] of connections) {
-            ctx.beginPath();
-            ctx.moveTo(landmarks[a].x * width, landmarks[a].y * height);
-            ctx.lineTo(landmarks[b].x * width, landmarks[b].y * height);
-            ctx.stroke();
-          }
-        }
-        if (drawLandmarksFn) {
-          drawLandmarksFn(ctx, landmarks, { color: '#FF4D4D', lineWidth: 1, radius: 3 });
-        } else {
-          ctx.fillStyle = '#FF4D4D';
-          for (const p of landmarks) {
-            ctx.beginPath();
-            ctx.arc(p.x * width, p.y * height, 3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
-      // 21-landmark corner marker for quick visual confirmation while recording.
-      ctx.fillStyle = 'rgba(255, 215, 0, 0.85)';
-      ctx.font = '600 13px ui-monospace, monospace';
-      ctx.fillText('SENSOR VIEW · 21 KEYPOINTS', 12, height - 12);
-      ctx.restore();
     };
 
     const onFrame = (frame: { landmarks: LandmarkPoint[] | null; image?: CanvasImageSource | null }) => {
@@ -147,8 +142,7 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
 
       // Hidden HUD (clean recording mode) skips the 2D preview draw entirely.
       if (!hidePreviewRef.current) {
-        // Worker mode does not send frames back; draw the live video directly.
-        drawPreview(frame.image ?? videoElement, frame.landmarks);
+        drawSkeleton(canvasElement, frame.landmarks);
       }
 
       stats.handPresent = result.handPresent;
@@ -193,13 +187,14 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
         await videoElement.play();
         if (stopped) return;
 
-        // Preview canvas is 480 px wide (smaller 2D upload cost) and keeps the
-        // negotiated camera aspect ratio. MediaPipe still receives the full video.
+        // Preview canvas is 320 px wide (cheaper 2D draw at high hand FPS) and
+        // keeps the negotiated camera aspect ratio. MediaPipe still receives
+        // the full video; the RKNN backend downsamples its own upload frame.
         const vw = videoElement.videoWidth || cameraWidth;
         const vh = videoElement.videoHeight || cameraHeight;
-        const previewWidth = 480;
+        const previewWidth = 320;
         canvasElement.width = previewWidth;
-        canvasElement.height = Math.max(240, Math.round((previewWidth * vh) / Math.max(1, vw)));
+        canvasElement.height = Math.max(180, Math.round((previewWidth * vh) / Math.max(1, vw)));
 
         tracker = createHandTracker(trackerKind, {
           assetBaseUrl: import.meta.env.BASE_URL,
@@ -238,6 +233,7 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
             }
           }
           if (stopped) return;
+          // MediaPipe stays rAF-synchronised so the 3D renderer keeps priority.
           rafId = requestAnimationFrame(loop);
         };
         rafId = requestAnimationFrame(loop);
@@ -273,18 +269,128 @@ const HandController: React.FC<HandControllerProps> = ({ onGestureChange, onStat
     // restart the camera. Only activation and capture settings may reinitialize.
   }, [active, trackerKind, cameraWidth, cameraHeight]);
 
+  // ---- RKNN NPU native-camera mode ----
+  // The Python service owns V4L2 capture + NPU inference. The page only polls
+  // the tiny /state JSON for landmarks and shows the MJPEG preview via <img>.
+  useEffect(() => {
+    if (!active || trackerKind !== 'rknn') return;
+    const canvasElement = canvasRef.current;
+    const imgElement = previewImgRef.current;
+    if (!canvasElement || !imgElement) return;
+
+    let stopped = false;
+    let timerId: number | null = null;
+    let lastSeq = -1;
+    let lastStatsEmit = 0;
+    const stabilizer = new GestureStabilizer({ confirmFrames: 3, minHoldMs: 350, lostFrames: 5 });
+    const stats: HandStats = { ...EMPTY_HAND_STATS, confirmTarget: stabilizer.confirmTarget, status: 'starting' };
+    canvasElement.width = 640;
+    canvasElement.height = 480;
+    const base = `${(import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')}rknn`;
+
+    const emitStats = (force = false) => {
+      const now = performance.now();
+      if (!force && now - lastStatsEmit < STATS_EMIT_INTERVAL_MS) return;
+      lastStatsEmit = now;
+      if (stopped) return;
+      callbacksRef.current.onStats?.({ ...stats });
+    };
+
+    const start = async () => {
+      setCameraError(null);
+      stats.status = 'starting';
+      emitStats(true);
+      try {
+        const hres = await fetch(`${base}/health`, { cache: 'no-store' });
+        const info = await hres.json().catch(() => ({}));
+        if (!hres.ok || !info.ok) {
+          throw new Error(info.error || info.camera?.error || `RKNN service not ready (HTTP ${hres.status})`);
+        }
+        if (stopped) return;
+        imgElement.src = `${base}/stream.mjpg?t=${Date.now()}`;
+
+        const poll = async () => {
+          if (stopped) return;
+          try {
+            const res = await fetch(`${base}/state`, { cache: 'no-store' });
+            const data = await res.json();
+            if (!res.ok || data.ok === false) throw new Error(data.error || `state HTTP ${res.status}`);
+            if (typeof data.seq === 'number' && data.seq !== lastSeq) {
+              lastSeq = data.seq;
+              const now = performance.now();
+              const lm: LandmarkPoint[] | null =
+                data.hand_present && Array.isArray(data.landmarks) ? data.landmarks : null;
+              const result = stabilizer.update(lm, now);
+              if (result.justChanged && result.stableGesture && result.stableGesture !== GestureType.NONE) {
+                callbacksRef.current.onGestureChange(result.stableGesture);
+              }
+              if (!hidePreviewRef.current) drawSkeleton(canvasElement, lm);
+              stats.handPresent = result.handPresent;
+              stats.confidence = result.confidence;
+              stats.extendedFingers = result.extendedFingers;
+              stats.palmSize = result.palmSize;
+              stats.rawGesture = result.rawGesture;
+              stats.confirmProgress = result.confirmProgress;
+              stats.confirmTarget = result.confirmTarget;
+              stats.detectionFps = Number(data.fps || data.camera_fps || 0);
+              stats.inferenceMs = Number(data.infer_ms || 0);
+              stats.status = 'running';
+              stats.error = undefined;
+              emitStats(result.justChanged);
+            }
+          } catch (err) {
+            if (!stopped) {
+              stats.detectionFps = 0;
+              stats.status = 'error';
+              stats.error = err instanceof Error ? err.message : String(err);
+              emitStats(true);
+            }
+          }
+          if (!stopped) timerId = window.setTimeout(poll, NATIVE_STATE_POLL_MS);
+        };
+        void poll();
+      } catch (err) {
+        if (stopped) return;
+        const message = err instanceof Error ? err.message : String(err);
+        setCameraError(`RKNN NPU service failed: ${message}`);
+        stats.status = 'error';
+        stats.error = message;
+        emitStats(true);
+      }
+    };
+    void start();
+
+    return () => {
+      stopped = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+      imgElement.removeAttribute('src');
+    };
+  }, [active, trackerKind]);
+
   if (!active) return null;
 
   // When inactive this component returns null; active keeps video mounted even
   // while the HUD is hidden so gesture control continues during clean recordings.
   return (
     <div className="relative w-56 h-40 md:w-64 md:h-44 border border-gold/40 rounded-xl overflow-hidden bg-black/60 shadow-[0_0_24px_rgba(255,215,0,0.16)]">
-      <video ref={videoRef} className="hidden" playsInline muted />
+      {trackerKind !== 'rknn' && (
+        <video
+          ref={videoRef}
+          className="absolute inset-0 w-full h-full object-cover transform -scale-x-100"
+          playsInline
+          muted
+        />
+      )}
+      <img
+        ref={previewImgRef}
+        alt=""
+        className={`absolute inset-0 w-full h-full object-cover transform -scale-x-100 ${trackerKind === 'rknn' ? '' : 'hidden'}`}
+      />
       <canvas
         ref={canvasRef}
-        className="w-full h-full object-cover transform -scale-x-100"
-        width={640}
-        height={480}
+        className="absolute inset-0 w-full h-full object-cover transform -scale-x-100"
+        width={320}
+        height={240}
       />
       <div className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse-dot" />

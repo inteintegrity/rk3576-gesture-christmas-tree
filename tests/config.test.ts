@@ -44,3 +44,12 @@ test('quality profiles are ordered by increasing particle count', () => {
   assert.equal(c.showHud, false);
   assert.equal(c.particleCount, QUALITY_PROFILES.performance.particleCount);
 });
+
+test('RKNN backend defaults to a 20 FPS hand target and keeps it across quality changes', () => {
+  const c = resolveConfig('?tracker=rknn');
+  assert.equal(c.tracker, 'rknn');
+  assert.equal(c.handFps, 20);
+  assert.equal(withQuality(c, 'performance').handFps, 20);
+  assert.equal(withQuality(c, 'ultra').handFps, 20);
+  assert.equal(resolveConfig('?tracker=rknn&handfps=14').handFps, 14);
+});

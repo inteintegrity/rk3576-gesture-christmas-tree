@@ -13,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(rootDir, 'dist');
+const RKNN_HOST = '127.0.0.1';
+const RKNN_PORT = Number(process.env.RKNN_PORT || 8765);
+const rknnAgent = new http.Agent({ keepAlive: true, maxSockets: 4, noDelay: true });
 
 function parseArgs(argv) {
   const out = { host: '127.0.0.1', port: 4173, https: false, cert: '', key: '' };
@@ -94,16 +97,44 @@ try {
 }
 
 const handler = async (req, res) => {
+  let pathname = '/';
+  let search = '';
+  try {
+    const parsed = new URL(req.url, 'http://localhost');
+    pathname = parsed.pathname;
+    search = parsed.search;
+  } catch {
+    sendError(res, 400, 'Bad request');
+    return;
+  }
+  // Same-origin proxy to the native RKNN NPU helper (localhost only).
+  if (pathname === '/rknn' || pathname.startsWith('/rknn/')) {
+    const targetPath = (pathname.slice('/rknn'.length) || '/') + search;
+    const headers = { ...req.headers, host: `${RKNN_HOST}:${RKNN_PORT}` };
+    delete headers['accept-encoding'];
+    const preq = http.request(
+      { host: RKNN_HOST, port: RKNN_PORT, path: targetPath, method: req.method, headers, agent: rknnAgent },
+      (pres) => {
+        res.writeHead(pres.statusCode || 502, {
+          ...pres.headers,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store',
+        });
+        pres.pipe(res);
+      },
+    );
+    preq.on('error', (err) => {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      }
+      res.end(JSON.stringify({ ok: false, error: `RKNN service unavailable: ${err.message}` }));
+    });
+    req.pipe(preq);
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
     res.end();
-    return;
-  }
-  let pathname = '/';
-  try {
-    pathname = new URL(req.url, 'http://localhost').pathname;
-  } catch {
-    sendError(res, 400, 'Bad request');
     return;
   }
   if (pathname === '/__health') {
@@ -150,6 +181,9 @@ try {
     console.error(`[serve] ${err.code || 'ERROR'}: ${err.message}`);
     process.exit(1);
   });
+  // Disable Nagle on browser<->proxy sockets too (avoids 40 ms delayed-ACK stalls).
+  server.on('connection', (socket) => socket.setNoDelay(true));
+  server.on('secureConnection', (socket) => socket.setNoDelay(true));
   server.listen(opts.port, opts.host, () => {
     const scheme = opts.https ? 'https' : 'http';
     console.log(`[serve] ${scheme}://${opts.host}:${opts.port}/ -> ${distDir}`);

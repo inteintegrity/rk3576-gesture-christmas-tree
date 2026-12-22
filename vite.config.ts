@@ -8,6 +8,13 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        proxy: {
+          // Same-origin bridge to the native RKNN NPU helper (rknn/hand_service.py).
+          '/rknn': {
+            target: 'http://127.0.0.1:8765',
+            rewrite: (p) => p.replace(/^\/rknn/, ''),
+          },
+        },
       },
       plugins: [react()],
       define: {

@@ -74,16 +74,31 @@ for f in \
   if [ -s "$f" ]; then echo "  OK  $f"; else echo "  MISSING  $f" >&2; exit 1; fi
 done
 
+echo "== RKNN NPU assets (default backend) =="
+for f in rknn/lib/librknnrt.so rknn/models/palm_detection_full.rknn rknn/models/hand_landmark_lite.rknn; do
+  if [ -s "$f" ]; then echo "  OK  $f"; else echo "  MISSING  $f (RKNN backend cannot start; use TRACKER=mediapipe)" >&2; fi
+done
+RKNN_PY=""
+for cand in rknn/runtime/venv/bin/python ../rk3576-yolo-pose/runtime/venv/bin/python; do
+  if [ -x "$cand" ]; then RKNN_PY="$cand"; break; fi
+done
+if [ -n "$RKNN_PY" ]; then
+  echo "  OK  RKNN runtime Python: $RKNN_PY"
+else
+  echo "  WARN no Python runtime with rknn-toolkit-lite2 found; set RKNN_PYTHON or use TRACKER=mediapipe" >&2
+fi
+
 cat <<'EOF'
 
 Installation complete.
 
 Run:
-  ./start.sh                 # kiosk fullscreen on the local display (HTTP localhost + Chromium)
-  HUD=0 ./start.sh           # clean promo mode (press H to show HUD again)
-  QUALITY=ultra ./start.sh   # 3000 particles, full render scale, Bloom 1.35
-  LAN=1 ./start.sh           # HTTPS server for LAN browsers (camera needs HTTPS)
-  REBUILD=1 ./start.sh       # rebuild before launching
+  ./start.sh                     # default RKNN NPU backend + native camera, kiosk fullscreen
+  TRACKER=mediapipe ./start.sh   # CPU MediaPipe Hands fallback (browser getUserMedia)
+  HUD=0 ./start.sh               # clean promo mode (press H to show HUD again)
+  QUALITY=ultra ./start.sh       # 3000 particles, full render scale, Bloom 1.35
+  LAN=1 ./start.sh               # HTTPS server for LAN browsers
+  REBUILD=1 ./start.sh           # rebuild before launching
 
-Keyboard inside the app: F = fullscreen, H = hide/show debug HUD, 1-4 = quality profiles.
+Keyboard inside the app: F = fullscreen on/off, H = hide/show debug HUD, 1-4 = quality profiles.
 EOF

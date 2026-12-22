@@ -218,9 +218,9 @@ function App() {
                 {config.particleCount} particles · {config.renderScale.toFixed(2)}× render · Bloom {config.bloomIntensity.toFixed(2)}
               </p>
               <p>
-                {config.tracker === 'mediapipe'
-                  ? 'Hand tracker: MediaPipe Hands Lite · CPU'
-                  : 'Hand tracker: RKNN (stub, not active)'}
+                {config.tracker === 'rknn'
+                  ? 'Hand tracker: RKNN NPU (RKNPU2) · native service'
+                  : 'Hand tracker: MediaPipe Hands Lite · CPU'}
               </p>
               <p className="text-white/25">Render FPS counts R3F frames · Hand FPS counts completed detections</p>
             </div>

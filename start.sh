@@ -20,7 +20,7 @@ AUTOSTART="${AUTOSTART:-1}"
 LAN="${LAN:-0}"
 OPEN_BROWSER="${OPEN_BROWSER:-$([ "$LAN" = "1" ] && echo 0 || echo 1)}"
 KIOSK="${KIOSK:-1}"
-TRACKER="${TRACKER:-mediapipe}"
+TRACKER="${TRACKER:-rknn}"
 REBUILD="${REBUILD:-0}"
 REMOTE_DEBUG="${REMOTE_DEBUG:-0}"
 DEBUG_PORT="${DEBUG_PORT:-9222}"
@@ -57,11 +57,18 @@ fi
 # ---- Start static server ----
 SERVER_PID=""
 CHROME_PID=""
+RKNN_PID=""
 SERVER_LOG="$RUNTIME_DIR/server.log"
+RKNN_LOG="$RUNTIME_DIR/rknn.log"
+export RKNN_PORT="${RKNN_PORT:-8765}"
 cleanup() {
   if [ -n "$CHROME_PID" ] && kill -0 "$CHROME_PID" 2>/dev/null; then
     kill "$CHROME_PID" 2>/dev/null || true
     wait "$CHROME_PID" 2>/dev/null || true
+  fi
+  if [ -n "$RKNN_PID" ] && kill -0 "$RKNN_PID" 2>/dev/null; then
+    kill "$RKNN_PID" 2>/dev/null || true
+    wait "$RKNN_PID" 2>/dev/null || true
   fi
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill "$SERVER_PID" 2>/dev/null || true
@@ -69,6 +76,26 @@ cleanup() {
   fi
 }
 trap cleanup EXIT INT TERM
+
+# ---- Native RKNN NPU helper (optional backend, ?tracker=rknn or TRACKER=rknn) ----
+if [ "$TRACKER" = "rknn" ]; then
+  echo "[start] starting RKNN NPU hand service on 127.0.0.1:${RKNN_PORT}..."
+  env RKNN_PORT="$RKNN_PORT" bash "$ROOT_DIR/rknn/run-service.sh" >"$RKNN_LOG" 2>&1 &
+  RKNN_PID=$!
+  rknn_ready=0
+  for _ in $(seq 1 100); do
+    if curl -fsS --max-time 1 "http://127.0.0.1:${RKNN_PORT}/health" >/dev/null 2>&1; then rknn_ready=1; break; fi
+    if ! kill -0 "$RKNN_PID" 2>/dev/null; then break; fi
+    sleep 0.2
+  done
+  if [ "$rknn_ready" != "1" ]; then
+    echo "[start] RKNN service failed to start. Log ($RKNN_LOG):" >&2
+    tail -20 "$RKNN_LOG" >&2 || true
+    echo "[start] hint: run 'TRACKER=mediapipe ./start.sh' to use the CPU MediaPipe backend." >&2
+    exit 1
+  fi
+  echo "[start] RKNN NPU service ready (palm core0 + landmark core1)."
+fi
 
 if [ "$LAN" = "1" ] || [ "${HTTPS:-0}" = "1" ]; then
   CERT_DIR="${CERT_DIR:-$RUNTIME_DIR/certs}"

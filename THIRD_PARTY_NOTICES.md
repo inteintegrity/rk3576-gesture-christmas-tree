@@ -34,7 +34,21 @@ left in place and is also not covered by any explicit license.
 
 Tailwind CSS is compiled locally at build time (`tailwindcss@3.4.17`). The upstream CDN references
 (`cdn.tailwindcss.com`, Google Fonts, jsDelivr, esm.sh, raw.githack.com) were removed. At runtime the page
-requests only `/assets/*`, `/env/*`, and `/mediapipe/hands/*` from the local server.
+requests only `/assets/*`, `/env/*`, `/mediapipe/hands/*` and same-origin `/rknn/*` (proxied to the local
+native RKNN service on `127.0.0.1:8765`).
+
+## 2b. RKNN / NPU assets
+
+| Asset | Local path | Source | License |
+| --- | --- | --- | --- |
+| RKNN palm detection model (FP16) | `rknn/models/palm_detection_full.rknn` | Converted from MediaPipe `palm_detection_full.tflite` (via PINTO0309 ONNX pipeline, NMS pruned) | MediaPipe model Apache-2.0; conversion pipeline PINTO0309 Apache-2.0 |
+| RKNN hand landmark model (FP16) | `rknn/models/hand_landmark_lite.rknn` | Converted from MediaPipe `hand_landmark_lite.tflite` / `hand_landmark_sparse_Nx3x224x224.onnx` | MediaPipe model Apache-2.0; ONNX conversion PINTO0309 Apache-2.0 |
+| ONNX conversion sources | `rknn/models_src/*.onnx` (plus TFLite originals) | PINTO0309/hand-gesture-recognition-using-onnx (Apache-2.0) & MediaPipe Hands assets | Apache-2.0 |
+| RKNN runtime (`librknnrt.so`), `rknn-toolkit-lite2`, `rknn-toolkit2` | `rknn/lib/librknnrt.so`, `../rk3576-yolo-pose/runtime/venv`, `rknn/toolkit-venv` (conversion only) | [airockchip/rknn-toolkit2](https://github.com/airockchip/rknn-toolkit2) 2.5.0 | **RKNN SDK License** (Rockchip custom license; GitHub reports `NOASSERTION`). See upstream `LICENSE`; permits use/modify/redistribute for compatible Rockchip products. Not an OSI open-source license; do not relicense the runtime as open source. |
+
+`rknn/hand_pipeline.py` pre/post-processing was written for this project using the MediaPipe Hands / PINTO0309
+reference pipeline. The converted RKNN models are provided for use on RK3576; review the Rockchip RKNN SDK License
+before redistributing the runtime/toolkit binaries.
 
 ## 3. Direct npm dependencies
 
@@ -76,9 +90,12 @@ or bundled by this app.
   * Openverse result "fist hand white background" from Flickr (Public Domain Mark)
   Only derived landmark coordinates are stored in the repository, not the photos.
 
-## 5. What this project does **not** claim
+## 5. Runtime claims
 
-* No RKNN / NPU inference is implemented or claimed. The HUD reports `MediaPipe Hands Lite · CPU`;
-  the RKNN backend is only an interface stub.
-* FPS, CPU, GPU, and memory figures in README/benchmarks come from on-device measurements; where a
+* Default backend runs the two hand models on the RK3576 NPU via RKNNLite/RKNPU2 (`palm_detection_full.rknn` on
+  NPU core0, `hand_landmark_lite.rknn` on NPU core1). Only image pre/post-processing and camera/HTTP handling run
+  on the CPU. The HUD reports `RKNN NPU (RKNPU2) · native service`.
+* The original MediaPipe Hands Lite WASM pipeline remains available as a **CPU fallback** (`TRACKER=mediapipe`);
+  the HUD labels it `MediaPipe Hands Lite · CPU`.
+* FPS, CPU, GPU, memory, and NPU timing figures in README/benchmarks come from on-device measurements; where a
   recorded video file was used to emulate a camera, it is explicitly labeled as such.
