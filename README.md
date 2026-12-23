@@ -453,6 +453,8 @@ benchmarks/              raw soak CSV + JSON summary + real-camera logs
 
 ## 13. License & attribution
 
+- Original contributions by inteintegrity are licensed under the **MIT + NO CLAUDE License (MITNC-1.0)**; see [LICENSE](LICENSE). The license excludes Anthropic, PBC and the other Excluded Parties defined in Section 2. It is a source-available license, not the standard MIT license or a non-commercial license.
+- This grant covers only contributions for which inteintegrity holds the necessary rights. It does not relicense Allen Bei's upstream code, third-party dependencies, models, fonts, HDR assets, or the Rockchip runtime; their existing terms and the upstream permission limitations below remain applicable. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Upstream repository has no LICENSE file** (GitHub API `license: null`, audited 2026-12-22). Default copyright
   applies; there is **no explicit permission to modify/redistribute**. This work keeps the attribution
   *Original concept by Allen Bei* and was prepared for local deployment on the user's device. **Obtain the upstream

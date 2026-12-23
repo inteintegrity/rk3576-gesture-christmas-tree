@@ -2,6 +2,16 @@
 
 Audit date: 2026-12-22 (Asia/Shanghai). This file records what was checked and the attribution that must be kept.
 
+## 0. License for original contributions
+
+Original contributions by inteintegrity are offered under the MIT + NO CLAUDE License (MITNC-1.0),
+with custom SPDX identifier `LicenseRef-MITNC-1.0`; see [LICENSE](LICENSE). This license applies only
+to contributions for which inteintegrity holds the necessary copyright or relicensing permission.
+It does not apply to or replace the terms for Allen Bei's upstream code, third-party dependencies,
+models, fonts, HDR assets, or Rockchip runtime/toolkit binaries. All existing attribution and license
+notices remain in effect. The upstream permission limitations in Section 1 remain unresolved by
+adding this license.
+
 ## 1. Upstream repository
 
 | Item | Value |
